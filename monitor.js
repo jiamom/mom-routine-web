@@ -36,11 +36,9 @@
      : mode==='done'?'예정':travel?'출발':'시작';
     const row=node('li','task '+(done?'task-done':active?'task-active':'task-planned'));
     const info=node('div','task-info');
-    info.append(node('h3','',title),node('div','time','예정 '+time(scheduled)+(end?' ~ '+time(end):'')));
-    const times=[];
-    if(started)times.push('실제 '+(travel?'출발 ':'시작 ')+actual(started));
-    if(finishedAt)times.push('실제 '+(travel?'도착 ':'완료 ')+actual(finishedAt));
-    if(times.length)info.append(node('div','actual',times.join(' · ')));
+    const updatedAt=done?(mode==='start'?started:finishedAt):active?started:'';
+    const shownTime=updatedAt?actual(updatedAt):time(scheduled)+(end?' ~ '+time(end):'');
+    info.append(node('h3','',title),node('div','time',shownTime));
     const badge=node('span','badge'+(locked?' locked':''),label);
     row.append(info,badge);list.append(row);
    }
