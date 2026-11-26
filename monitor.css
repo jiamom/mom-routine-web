@@ -42,3 +42,16 @@
   .notice{margin-top:14px}
   footer{margin-top:16px}
 }
+
+.task.task-done,.task.task-planned,.task.task-active {
+  margin:0 -5px 3px;
+  padding-left:7px;
+  padding-right:7px;
+  border:0;
+  border-left:3px solid;
+  border-radius:6px;
+}
+.task.task-done{background:#e4f3e8;border-left-color:#47875c}
+.task.task-planned{background:#edf1f7;border-left-color:#758da9}
+.task.task-active{background:#fff3d8;border-left-color:#b78227}
+.task-planned .badge{color:#4a6079;background:#dce5f0}
