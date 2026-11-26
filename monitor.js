@@ -8,10 +8,45 @@
  function actual(v){return v&&!isNaN(Date.parse(v))?new Date(v).toLocaleTimeString('ko-KR',{timeZone:'Asia/Seoul',hour:'numeric',minute:'2-digit'}):'';}
  function valid(v){return v&&v.version===1&&/^\d{4}-\d{2}-\d{2}$/.test(v.date)&&!isNaN(Date.parse(v.updatedAt))&&v.children?.length===2&&v.children.every(c=>typeof c.name==='string'&&c.name.length<30&&Array.isArray(c.tasks)&&c.tasks.length<=300&&c.tasks.every(t=>Array.isArray(t)&&t.length===6&&t.every(x=>typeof x==='string'&&x.length<=200)&&['done','start','both','travel'].includes(t[3])));}
  async function decode(message){if(typeof message!=='string'||!message.startsWith('RS1:')||message.length>5000)return null;const bytes=Uint8Array.from(atob(message.slice(4)),c=>c.charCodeAt(0));const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));const text=await new Response(stream).text();if(text.length>100000)return null;const v=JSON.parse(text);return valid(v)?v:null;}
+ function isComplete(task){return Boolean(task[3]==='start'?task[4]:task[5]);}
+ function isWake(task){return task[0]==='기상'&&task[1]==='07:00'&&task[2]==='08:00'&&task[3]==='done';}
  function render(){
   $('cards').replaceChildren();if(!latest)return;
   if(latest.date!==dateKey()){$('updated').textContent='';$('notice').textContent='오늘 상태가 아직 도착하지 않았어요. 패드에서 앱을 열고 인터넷 연결을 확인해 주세요. 마지막 수신: '+latest.date;return;}
-  latest.children.forEach((c,i)=>{const complete=t=>Boolean(t[3]==='start'?t[4]:t[5]),finished=c.tasks.filter(complete).length,card=node('article','card'+(i?' jia':'')),head=node('div','card-head'),name=node('div','card-name');name.append(node('h2','',c.name),node('span','',finished+' / '+c.tasks.length+' 완료'));const bar=node('div','progress'),fill=node('div');fill.style.width=(c.tasks.length?finished/c.tasks.length*100:0)+'%';bar.append(fill);head.append(name,bar);card.append(head);const list=node('ul','task-list');c.tasks.forEach(t=>{const done=complete(t),active=Boolean(t[4])&&!done,li=node('li','task '+(done?'task-done':active?'task-active':'task-planned')),info=node('div','task-info');const title=node('h3');if(done){const check=node('span','task-check','✓');check.setAttribute('role','img');check.setAttribute('aria-label','완료');title.append(check);}title.append(document.createTextNode(t[0]));info.append(title,node('div','time',time(t[1])+(t[2]?' ~ '+time(t[2]):'')));if(t[4]||t[5])info.append(node('div','actual',(t[4]?(t[3]==='travel'?'출발 ':'시작 ')+actual(t[4]):'')+(t[4]&&t[5]?' · ':'')+(t[5]?(t[3]==='travel'?'도착 ':'완료 ')+actual(t[5]):'')));li.append(info);if(active){const badge=node('span','badge','ing');badge.setAttribute('aria-label',t[3]==='travel'?'이동 중':'진행 중');li.append(badge);}else if(!done){li.append(node('span','badge planned-badge','예정'));}list.append(li);});if(!c.tasks.length)list.append(node('li','empty','오늘 등록된 할 일이 없어요.'));card.append(list);$('cards').append(card);});
+  const wakeWinner=latest.children.find(child=>child.tasks.some(task=>isWake(task)&&task[5]));
+  const hour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Seoul',hour:'2-digit',hourCycle:'h23'}).format(new Date()));
+  latest.children.forEach((child,i)=>{
+   const finished=child.tasks.filter(isComplete).length;
+   const card=node('article','card'+(i?' jia':''));
+   const head=node('div','card-head'), name=node('div','card-name');
+   name.append(node('h2','',child.name),node('span','',finished+' / '+child.tasks.length+' 완료'));
+   const bar=node('div','progress'), fill=node('div');
+   fill.style.width=(child.tasks.length?finished/child.tasks.length*100:0)+'%';
+   bar.append(fill);head.append(name,bar);card.append(head);
+   const list=node('ul','task-list');
+   for(const task of child.tasks){
+    const [title,scheduled,end,mode,started,finishedAt]=task;
+    const done=isComplete(task), active=Boolean(started)&&!done;
+    const travel=mode==='travel', wake=isWake(task);
+    const locked=wake&&(hour!==7||Boolean(wakeWinner));
+    const label=wake
+     ? done?'기상 완료':wakeWinner?wakeWinner.name+' 먼저 체크':'기상'
+     : done?mode==='start'?'시작됨':travel?'도착':'완료'
+     : active?travel?'도착':'완료'
+     : mode==='done'?'예정':travel?'출발':'시작';
+    const row=node('li','task '+(done?'task-done':active?'task-active':'task-planned'));
+    const info=node('div','task-info');
+    info.append(node('h3','',title),node('div','time','예정 '+time(scheduled)+(end?' ~ '+time(end):'')));
+    const times=[];
+    if(started)times.push('실제 '+(travel?'출발 ':'시작 ')+actual(started));
+    if(finishedAt)times.push('실제 '+(travel?'도착 ':'완료 ')+actual(finishedAt));
+    if(times.length)info.append(node('div','actual',times.join(' · ')));
+    const badge=node('span','badge'+(locked?' locked':''),label);
+    row.append(info,badge);list.append(row);
+   }
+   if(!child.tasks.length)list.append(node('li','empty','오늘 등록된 할 일이 없어요.'));
+   card.append(list);$('cards').append(card);
+  });
   const ago=Math.max(0,Math.floor((Date.now()-Date.parse(latest.updatedAt))/60000));$('updated').textContent='패드 갱신 '+actual(latest.updatedAt)+(ago?' · '+ago+'분 전':' · 방금');$('notice').textContent=ago>=20?'최근 20분 동안 갱신되지 않았어요. 마지막 수신 상태이며, 패드 연결이 끊겼을 수 있습니다.':'읽기 전용 화면입니다. 변경 사항은 패드에서만 입력할 수 있어요.';
  }
  async function poll(){if(!channel||polling)return;polling=true;const requestedChannel=channel;try{const response=await fetch('https://ntfy.sh/'+channel+'/json?poll=1&since=all',{cache:'no-store',signal:AbortSignal.timeout(15000)});if(channel!==requestedChannel)return;if(!response.ok)throw Error('HTTP '+response.status);const lines=(await response.text()).trim().split('\n').filter(Boolean);for(const line of lines){try{const m=JSON.parse(line);if(m.event!=='message')continue;const v=await decode(m.message);if(channel!==requestedChannel)return;if(v&&(!latest||Date.parse(v.updatedAt)>Date.parse(latest.updatedAt))){latest=v;sessionStorage.setItem('routine-mom-snapshot',JSON.stringify({channel,data:v}));}}catch(_){}}$('connection').textContent='● 조회 연결됨';if(!latest)$('notice').textContent='패드의 첫 상태 전송을 기다리고 있어요. 최신 앱을 패드에서 열어 주세요.';render();}catch(_){$('connection').textContent='연결 재시도 중';$('notice').textContent='새 상태를 받지 못했어요. 표시된 내용은 마지막 수신 상태입니다.';}finally{polling=false;clearTimeout(timer);timer=setTimeout(poll,15000);}}
