@@ -6,7 +6,7 @@
  function node(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
  function time(v){if(!/^\d{2}:\d{2}$/.test(v))return '';const [h,m]=v.split(':').map(Number);return (h<12?'오전 ':'오후 ')+(h%12||12)+':'+String(m).padStart(2,'0');}
  function actual(v){return v&&!isNaN(Date.parse(v))?new Date(v).toLocaleTimeString('ko-KR',{timeZone:'Asia/Seoul',hour:'numeric',minute:'2-digit'}):'';}
- function valid(v){return v&&v.version===1&&/^\d{4}-\d{2}-\d{2}$/.test(v.date)&&!isNaN(Date.parse(v.updatedAt))&&v.children?.length===2&&v.children.every(c=>typeof c.name==='string'&&c.name.length<30&&Array.isArray(c.tasks)&&c.tasks.length<=300&&c.tasks.every(t=>Array.isArray(t)&&t.length===6&&t.every(x=>typeof x==='string'&&x.length<=200)&&['done','start','both','travel'].includes(t[3])));}
+ function valid(v){return v&&v.version===1&&/^\d{4}-\d{2}-\d{2}$/.test(v.date)&&!isNaN(Date.parse(v.updatedAt))&&v.children?.length>=1&&v.children.length<=8&&v.children.every(c=>typeof c.name==='string'&&c.name.length<30&&Array.isArray(c.tasks)&&c.tasks.length<=300&&c.tasks.every(t=>Array.isArray(t)&&t.length===6&&t.every(x=>typeof x==='string'&&x.length<=200)&&['done','start','both','travel'].includes(t[3])));}
  async function decode(message){if(typeof message!=='string'||!message.startsWith('RS1:')||message.length>5000)return null;const bytes=Uint8Array.from(atob(message.slice(4)),c=>c.charCodeAt(0));const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));const text=await new Response(stream).text();if(text.length>100000)return null;const v=JSON.parse(text);return valid(v)?v:null;}
  function isComplete(task){return Boolean(task[3]==='start'?task[4]:task[5]);}
  function isWake(task){return task[0]==='기상'&&task[1]==='07:00'&&task[2]==='08:00'&&task[3]==='done';}
@@ -17,7 +17,7 @@
   const hour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Seoul',hour:'2-digit',hourCycle:'h23'}).format(new Date()));
   latest.children.forEach((child,i)=>{
    const finished=child.tasks.filter(isComplete).length;
-   const card=node('article','card'+(i?' jia':''));
+   const card=node('article','card'+(i%2?' jia':''));
    const head=node('div','card-head'), name=node('div','card-name');
    name.append(node('h2','',child.name),node('span','',finished+' / '+child.tasks.length+' 완료'));
    const bar=node('div','progress'), fill=node('div');
