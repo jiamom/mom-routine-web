@@ -1,0 +1,36 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex"><title>아이 버튼 알림 받기</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f8f5;color:#22343f;font:17px/1.55 system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+main{max-width:560px;margin:auto;padding:22px 16px 40px}h1{font-size:25px;margin:6px 0 6px}.lead{margin:0 0 18px;color:#5d707c}
+ol{list-style:none;margin:0;padding:0}li{background:#fff;border:1px solid #e2e7e1;border-radius:20px;padding:18px;margin-bottom:14px}
+h2{display:flex;align-items:center;font-size:19px;margin:0 0 8px}.num{display:inline-flex;align-items:center;justify-content:center;flex:none;width:30px;height:30px;margin-right:10px;border-radius:50%;background:#2b6f5c;color:#fff;font-size:16px}
+p{margin:0 0 12px;color:#5d707c}.buttons{display:flex;flex-wrap:wrap;margin:-4px}
+a.button,button{display:inline-flex;align-items:center;justify-content:center;min-height:50px;margin:4px;padding:0 18px;border:1px solid #2b6f5c;border-radius:14px;background:#2b6f5c;color:#fff;font:inherit;font-weight:700;text-decoration:none;cursor:pointer}
+a.button.quiet{background:#fff;color:#2b6f5c}.topic{display:block;margin:0 0 12px;padding:12px;border-radius:12px;background:#eef4f0;color:#22343f;font:15px/1.4 ui-monospace,Menlo,Consolas,monospace;word-break:break-all;user-select:all;-webkit-user-select:all}
+.done{margin:10px 4px 0;color:#2b6f5c;font-weight:700;min-height:1.5em}.steps{margin:0;padding-left:20px;color:#22343f}.steps li{background:none;border:0;border-radius:0;padding:0;margin:0 0 6px;list-style:decimal}
+.problem{background:#fff4e5;border:1px solid #f1d3a3;border-radius:20px;padding:18px;color:#6b4a12}[hidden]{display:none!important}
+</style>
+<main>
+<h1>아이 버튼 알림 받기</h1>
+<p class="lead">아이가 할 일을 체크하면 이 폰으로 알림이 와요. 처음 한 번만 아래 순서대로 해 주세요.</p>
+<p class="problem" id="problem" hidden>알림 채널 정보를 읽지 못했어요. 패드 설정에서 "알림 받기"를 누르고 QR을 다시 찍어 주세요.</p>
+<ol id="guide">
+<li><h2><span class="num">1</span>ntfy 앱 설치</h2><p>알림을 폰으로 전해 주는 무료 앱이에요. 이미 있으면 다음으로 넘어가세요.</p><div class="buttons"><a class="button" id="store-ios" href="https://apps.apple.com/app/ntfy/id1625396347">아이폰용 받기</a><a class="button" id="store-android" href="https://play.google.com/store/apps/details?id=io.heckel.ntfy">안드로이드용 받기</a></div></li>
+<li><h2><span class="num">2</span>채널 이름 복사</h2><p>우리 가족 전용 알림 채널이에요. 다른 사람에게는 알려 주지 마세요.</p><code class="topic" id="topic"></code><div class="buttons"><button type="button" id="copy">채널 이름 복사</button></div><p class="done" id="copied" role="status"></p></li>
+<li><h2><span class="num">3</span>앱에서 구독</h2><ol class="steps"><li>ntfy 앱을 열고 <b>+</b> 버튼을 눌러요.</li><li>주제 이름 칸에 복사한 이름을 붙여 넣어요.</li><li><b>구독</b>을 누르고, 알림을 허용해요.</li></ol><div class="buttons" id="open-row" hidden><a class="button quiet" id="open-app">앱에서 바로 구독하기</a></div></li>
+</ol>
+<p class="lead" id="after">다 됐으면 패드에서 할 일을 하나 체크해 보세요. 이 폰에 알림이 오면 끝이에요.</p>
+</main>
+<script>
+(function(){
+ var $=function(id){return document.getElementById(id);},topic=location.hash.slice(1);
+ if(!/^family-[0-9a-f]{32}$/.test(topic)){$('guide').hidden=true;$('after').hidden=true;$('problem').hidden=false;return;}
+ $('topic').textContent=topic;
+ var agent=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(agent),android=/Android/.test(agent);
+ if(ios)$('store-android').hidden=true;
+ if(android){$('store-ios').hidden=true;$('open-app').href='ntfy://ntfy.sh/'+topic;$('open-row').hidden=false;}
+ function copied(ok){$('copied').textContent=ok?'복사했어요. 이제 ntfy 앱에 붙여 넣으세요.':'복사하지 못했어요. 위 이름을 길게 눌러 복사해 주세요.';}
+ function fallback(){try{var range=document.createRange();range.selectNodeContents($('topic'));var selection=getSelection();selection.removeAllRanges();selection.addRange(range);copied(document.execCommand('copy'));}catch(_){copied(false);}}
+ $('copy').onclick=function(){if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(topic).then(function(){copied(true);},fallback);else fallback();};
+})();
+</script></html>
